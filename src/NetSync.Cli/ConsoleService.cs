@@ -6,16 +6,16 @@ namespace NetSync.Cli;
 public class ConsoleService : IHostedService
 {
     private readonly IHostApplicationLifetime _hostLifetime;
-    private readonly IMessaging _messaging;
     private readonly ISyncData _sync;
     private readonly IOptions<NetSyncOptions> _options;
     private CancellationTokenSource _cts = null!;
     private Task _task = null!;
+    private readonly ICommunicate _communicate;
 
-    public ConsoleService(IHostApplicationLifetime hostLifetime, IMessaging messaging, ISyncData sync, IOptions<NetSyncOptions> options)
+    public ConsoleService(IHostApplicationLifetime hostLifetime, ICommunicate communicate, ISyncData sync, IOptions<NetSyncOptions> options)
     {
         _hostLifetime = hostLifetime;
-        _messaging = messaging;
+        _communicate = communicate;
         _sync = sync;
         _options = options;
     }
@@ -38,7 +38,7 @@ public class ConsoleService : IHostedService
                         Get(parts[1]);
                         break;
                     case "set" when parts.Length > 1:
-                        Set(parts[1]);
+                        await Set(parts[1], cancellationToken);
                         break;
                     case "list":
                         List();
@@ -95,7 +95,7 @@ public class ConsoleService : IHostedService
         Console.WriteLine(value?.Message);
     }
 
-    private void Set(string s)
+    private async Task Set(string s, CancellationToken token)
     {
         var split = s.Split(":");
         if (split.Length != 2)
@@ -104,7 +104,7 @@ public class ConsoleService : IHostedService
             return;
         }
 
-        _sync.Set(split[0], new ConsoleMessage{Message = split[1]});
+        await _sync.Set(split[0], new ConsoleMessage{Message = split[1]}, token);
     }
 
     private void List()
@@ -119,7 +119,7 @@ public class ConsoleService : IHostedService
     private void Clients()
     {
         Console.WriteLine("Endpoints:");
-        foreach (var endpoint in _messaging.Clients)
+        foreach (var endpoint in _communicate.Clients)
         {
             Console.WriteLine(endpoint);
         }
@@ -148,7 +148,7 @@ public class ConsoleService : IHostedService
     }
     private async Task Reset()
     {
-        _messaging.Clients.Clear();
+        _communicate.Clients.Clear();
         _sync.Clear();
     }
 }

@@ -1,4 +1,4 @@
-namespace NetSync;
+namespace NetSync.Infra;
 
 public class BinarySerializer : ISerializer
 {

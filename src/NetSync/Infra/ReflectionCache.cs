@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using System.Linq.Expressions;
 
-namespace NetSync;
+namespace NetSync.Infra;
 
 public static class ReflectionCache
 {

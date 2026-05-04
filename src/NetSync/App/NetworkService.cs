@@ -1,47 +1,46 @@
-using System.Net;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using NetSync.Protos;
+using NetSync.App.Protos;
 
-namespace NetSync;
+namespace NetSync.App;
 
 public class NetworkService : IHostedService
 {
-    private readonly IMessaging _messaging;
-    private readonly IDiscovery _discovery;
-
     private readonly Random _random = new();
+    private readonly ICommunicate _communicator;
     private readonly ILogger<NetworkService> _logger;
     private readonly IOptions<NetSyncOptions> _options;
-    private Task _listenTask = null!;
-    private Task _discoveryTask = null!;
+    private readonly Task _listenTask = null!;
+    private readonly Task _discoveryTask = null!;
     private Task _handoutTask = null!;
     private CancellationTokenSource _cts = null!;
 
-    public NetworkService(IMessaging messaging, IDiscovery discovery, ILogger<NetworkService> logger, IOptions<NetSyncOptions> options)
+    public NetworkService(ICommunicate communicator, ILogger<NetworkService> logger, IOptions<NetSyncOptions> options)
     {
+        _communicator = communicator;
         _logger = logger;
         _options = options;
-        _messaging = messaging;
-        _discovery = discovery;
         if (_options.Value.ManualStart)
         {
-            _options.Value.Start += (ct) => StartAsync(ct).Wait();
+            _options.Value.Start += ct => StartAsync(ct).Wait();
             _options.Value.Stop += () => StopAsync().Wait();
         }
-        _discovery.OnHandout += handout => _messaging.UpdateClient(handout.Client);
     }
 
-    private async Task HandoutTask(CancellationToken token)
+    private async Task KeepAlive(CancellationToken token)
     {
+        await Task.Delay(200, token);
+        if (_communicator.EndPoint != null)
+        {
+            await _communicator.Bud(
+                new DiscoveryShout { Id = _communicator.UniqueId, Address = _communicator.EndPoint.ToString() }, token);
+        }
+
+        await Task.Delay(1000, token);
         while (token.IsCancellationRequested == false)
         {
-            if (_messaging.EndPoint != null)
-            {
-                await _discovery.Shout();
-            }
-
+            await _communicator.Bud(new DiscoveryPing { Id = _communicator.UniqueId }, token);
             await Task.Delay(_random.Next(15000, 30000), token);
         }
     }
@@ -51,17 +50,14 @@ public class NetworkService : IHostedService
         if (_options.Value.ManualStart) return;
         await StartAsync(cancellationToken);
     }
-    
+
     public async Task StartAsync(CancellationToken cancellationToken)
     {
         _cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         try
         {
-            var info = await _messaging.Start(_cts.Token);
-
-            _listenTask = _messaging.Run(_cts.Token);
-            _discoveryTask = _discovery.Run(info, _cts.Token);
-            _handoutTask = HandoutTask(_cts.Token);
+            await _communicator.Prepare(_cts.Token);
+            _handoutTask = KeepAlive(_cts.Token);
         }
         catch (Exception e)
         {

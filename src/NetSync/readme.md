@@ -122,3 +122,15 @@ sequenceDiagram
         end
     end
 ```
+
+## Naming to the Siphonophore
+Broadcasting: Budding
+Send: Distribute
+Receive: Absorb
+Errors: Disruptions
+
+### Protocols
+Vector Clock: Pulse
+Versioning: Growth
+Gossip: Wave
+Keepalive: Drift

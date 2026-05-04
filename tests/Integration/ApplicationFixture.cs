@@ -1,6 +1,6 @@
 using System.Diagnostics;
 
-namespace NetSync.Tests;
+namespace Integration;
 
 public class ApplicationFixture : IAsyncLifetime
 {

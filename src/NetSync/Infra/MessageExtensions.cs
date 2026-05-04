@@ -1,7 +1,8 @@
 using Google.Protobuf;
 using Google.Protobuf.WellKnownTypes;
+using NetSync.App.Protos;
 
-namespace NetSync.Protos;
+namespace NetSync.Infra;
 
 public static class MessageExtensions
 {

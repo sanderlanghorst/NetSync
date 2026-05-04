@@ -1,7 +1,7 @@
 using System.Text;
 using System.Text.Json;
 
-namespace NetSync;
+namespace NetSync.Infra;
 
 public class JsonUtf8Serializer : ISerializer
 {

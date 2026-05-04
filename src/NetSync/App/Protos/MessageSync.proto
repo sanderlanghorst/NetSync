@@ -1,6 +1,6 @@
 syntax = "proto3";
 
-option csharp_namespace = "NetSync.Protos";
+option csharp_namespace = "NetSync.App.Protos";
 
 message AskForUpdate {
 }

@@ -1,9 +1,10 @@
 using System.Collections.Concurrent;
+using System.Net;
 using Google.Protobuf;
 using Microsoft.Extensions.Logging;
-using NetSync.Protos;
+using NetSync.App.Protos;
 
-namespace NetSync;
+namespace NetSync.App;
 
 public class SyncData : ISyncData
 {
@@ -20,30 +21,55 @@ public class SyncData : ISyncData
         }
     }
 
-    private readonly IMessaging _messaging;
+    private readonly ICommunicate _communicator;
     private readonly ISerializer _serializer;
     private readonly ILogger<SyncData> _logger;
 
     private ConcurrentDictionary<string, object> Data { get; set; }
 
-    public SyncData(IMessaging messaging, ISerializer serializer, ILogger<SyncData> logger)
+    public SyncData(ICommunicate communicator, ISerializer serializer, ILogger<SyncData> logger)
     {
-        _messaging = messaging;
+        _communicator = communicator;
         _serializer = serializer;
         _logger = logger;
         Data = new ConcurrentDictionary<string, object>();
-        _messaging.OnMessageReceived += MessagingOnOnMessageReceived;
+        _communicator.WhenBudding += CommunicatorOnWhenBudding;
+        _communicator.WhenAbsorbing += CommunicatorOnWhenAbsorbing;
+    }
+
+    private void CommunicatorOnWhenAbsorbing(object? sender, IMessage e)
+    {
+        HandleProtocol(e);
+    }
+
+    private void CommunicatorOnWhenBudding(object? sender, IMessage e)
+    {
+        HandleProtocol(e);
     }
 
     public void HandleProtocol(IMessage message)
     {
         switch (message)
         {
+            case DiscoveryShout shout:
+                HandleShout(shout);
+                break;
             case Data sync:
                 HandleSyncData(sync);
                 break;
             default: return;
         }
+    }
+
+    private void HandleShout(DiscoveryShout shout)
+    {
+        var endPoint = IPEndPoint.Parse(shout.Address);
+        var response = new DiscoveryResponse
+        {
+            Id = _communicator.UniqueId,
+            Address = _communicator.EndPoint.ToString()
+        };
+        _communicator.Bud(response, CancellationToken.None);
     }
 
     private void HandleSyncData(Data sync)
@@ -89,26 +115,19 @@ public class SyncData : ISyncData
         }
     }
 
-
-    private void MessagingOnOnMessageReceived(object? sender, IMessage e)
-    {
-        _logger.LogTrace($"Sync message received: {e.GetType().Name}");
-        HandleProtocol(e);
-    }
-
-    public void Set<T>(string key, T? value)
+    public async Task Set<T>(string key, T? value, CancellationToken cancellationToken)
     {
         if (value == null)
         {
             Data.TryRemove(key, out _);
             var message = GetRemoveMessage(key);
-            _messaging.Send(message, CancellationToken.None);
+            await _communicator.Distribute(message, cancellationToken);
         }
         else
         {
             Data.AddOrUpdate(key, value, (k, v) => value);
             var message = SerializeMessage(key, value);
-            _messaging.Send(message, CancellationToken.None);
+            await _communicator.Distribute(message, cancellationToken);
         }
     }
 

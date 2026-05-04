@@ -2,7 +2,7 @@ namespace NetSync;
 
 public interface ISyncData
 {
-    void Set<T>(string key, T? value);
+    Task Set<T>(string key, T? value, CancellationToken cancellationToken);
     T? Get<T>(string key);
     ICollection<string> List();
 

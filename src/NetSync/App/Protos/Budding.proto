@@ -1,0 +1,59 @@
+syntax = "proto3";
+
+option csharp_namespace = "NetSync.App.Protos";
+// hello?
+message DiscoveryShout {
+  string Id = 1;
+  string Address = 2;
+}
+
+// hello!
+message DiscoveryResponse {
+  string Id = 1;
+  string Address = 2;
+}
+
+// still here
+message DiscoveryPing {
+  string Id = 1;
+}
+
+// Base protocol primitives for type-safe handling across protocols.
+enum ProtocolKind {
+  PROTOCOL_KIND_UNSPECIFIED = 0;
+  PROTOCOL_KIND_DISCOVERY = 1;
+  // Future: PROTOCOL_KIND_SYNC = 2;
+}
+
+message ProtocolHeader {
+  ProtocolKind kind = 1;
+  string version = 2;     // semantic version of the protocol
+  string message_id = 3;  // unique id for correlation
+  string sender_id = 4;   // node id of sender
+}
+
+message ProtocolEnvelope {
+  ProtocolHeader header = 1;
+  oneof body {
+    DiscoveryShout discovery_shout = 10;
+    DiscoveryResponse discovery_response = 11;
+    DiscoveryPing discovery_ping = 12;
+    // Future: sync messages...
+  }
+}
+
+// Base service to route protocol envelopes. Generates a base class for type checks.
+message Ack {
+  bool ok = 1;
+  string reason = 2;
+}
+
+service ProtocolService {
+  rpc Send(ProtocolEnvelope) returns (Ack);
+}
+
+// Optional: strongly-typed discovery service for direct calls.
+service DiscoveryService {
+  rpc Shout(DiscoveryShout) returns (DiscoveryResponse);
+  rpc Ping(DiscoveryPing) returns (DiscoveryResponse);
+}

@@ -1,4 +1,4 @@
-﻿namespace NetSync.Tests;
+﻿namespace Integration;
 
 [CollectionDefinition(nameof(ApplicationIntegrationCollection))]
 public sealed class ApplicationIntegrationCollection : ICollectionFixture<ApplicationFixture>
